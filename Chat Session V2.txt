@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Therapy Chat</title>
+  <style>
+    :root{
+      --bg:#000000;
+      --panel:#050505;
+      --panel2:#0a0a0a;
+      --border:rgba(0,255,102,.35);
+      --text:#00ff66;
+      --muted:rgba(0,255,102,.75);
+      --danger:rgba(255,70,70,.95);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      height:100vh;
+      display:flex;
+      flex-direction:column;
+      background:var(--bg);
+      color:var(--text);
+    }
+    header{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      padding:12px 14px;
+      border-bottom:1px solid var(--border);
+      gap:12px;
+      background:var(--panel);
+    }
+    .left{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+    .title{ font-weight:900; letter-spacing:.2px; }
+    .small{ font-size:12px; color:var(--muted); }
+    .status{
+      font-size:13px;
+      color:var(--text);
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:4px 10px;
+      border:1px solid var(--border);
+      border-radius:999px;
+      background:rgba(0,255,102,.06);
+    }
+    .dot{ width:8px; height:8px; border-radius:50%; background:rgba(0,255,102,.25); }
+    .dot.on{ background:rgba(0,255,102,.95); }
+
+    .right{ display:flex; gap:10px; align-items:center; }
+    .timer{
+      font-variant-numeric: tabular-nums;
+      padding:6px 10px;
+      border:1px solid var(--border);
+      border-radius:10px;
+      background:rgba(0,255,102,.06);
+      color:var(--text);
+    }
+    button{
+      padding:9px 12px;
+      border-radius:10px;
+      border:1px solid var(--border);
+      background:rgba(0,255,102,.06);
+      color:var(--text);
+      cursor:pointer;
+      font-weight:800;
+    }
+    button.danger{
+      border-color:rgba(255,70,70,.55);
+      background:rgba(255,70,70,.10);
+      color:rgba(255,170,170,.95);
+    }
+    main{
+      flex:1;
+      min-height:0;
+      display:flex;
+      flex-direction:column;
+      background:var(--bg);
+    }
+    #banner{
+      display:none;
+      padding:10px 14px;
+      background:rgba(255,70,70,.12);
+      border-bottom:1px solid rgba(255,70,70,.35);
+      color:rgba(255,200,200,.95);
+      font-weight:800;
+    }
+    #messages{
+      flex:1;
+      overflow:auto;
+      padding:14px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      background:var(--bg);
+    }
+    .msg{
+      max-width:78%;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background:rgba(0,255,102,.06);
+      white-space:pre-wrap;
+      word-break:break-word;
+      line-height:1.35;
+      color:var(--text);
+    }
+    .me{
+      align-self:flex-end;
+      background:rgba(0,255,102,.12);
+    }
+    .meta{
+      margin-top:6px;
+      font-size:11px;
+      color:var(--muted);
+    }
+    #typingPreview{
+      padding:8px 14px;
+      min-height:18px;
+      font-size:13px;
+      border-top:1px dashed rgba(0,255,102,.25);
+      background:var(--panel2);
+      color:var(--muted);
+    }
+    footer{
+      display:flex;
+      gap:10px;
+      padding:10px 12px;
+      border-top:1px solid var(--border);
+      align-items:center;
+      background:var(--panel);
+    }
+    textarea{
+      flex:1;
+      height:46px;
+      resize:none;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      border-radius:12px;
+      font:inherit;
+      line-height:1.2;
+      background:rgba(0,255,102,.04);
+      color:var(--text);
+      outline:none;
+    }
+    textarea::placeholder{ color:rgba(0,255,102,.45); }
+
+    .linkbox{
+      padding:12px 14px;
+      border-bottom:1px solid var(--border);
+      background:var(--panel2);
+    }
+    .row{ margin-top:10px; }
+    .copy{ display:flex; gap:10px; align-items:center; margin-top:6px; flex-wrap:wrap; }
+    .copy input{
+      width:min(900px, 100%);
+      padding:10px;
+      border:1px solid var(--border);
+      border-radius:10px;
+      background:rgba(0,255,102,.04);
+      color:var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    code{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      color:var(--text);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="left">
+      <div class="title">Therapy Chat <span class="small" id="sessionLabel"></span></div>
+      <div class="status">
+        <span class="pill"><span class="dot" id="dotTherapist"></span>Therapist: <span id="therapistOnline">offline</span></span>
+        <span class="pill"><span class="dot" id="dotClient"></span>Client: <span id="clientOnline">offline</span></span>
+        <span class="pill">You are: <span id="myRole">—</span></span>
+      </div>
+    </div>
+    <div class="right">
+      <div class="timer" id="timer">00:00:00</div>
+      <button class="danger" id="endBtn">End Session</button>
+    </div>
+  </header>
+
+  <div class="linkbox" id="linkBox" style="display:none;"></div>
+
+  <main>
+    <div id="banner"></div>
+    <div id="messages"></div>
+    <div id="typingPreview"></div>
+  </main>
+
+  <footer>
+    <textarea id="input" placeholder="Type a message… (Enter to send, Shift+Enter for newline)"></textarea>
+    <button id="sendBtn">Send</button>
+  </footer>
+
+  <!-- Supabase JS (browser) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    /**********************************************************************
+     * Supabase details (as provided)
+     **********************************************************************/
+    const SUPABASE_URL = "https://dgmpvtuvruftixhnbjrm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_E1JlyJbEIKO4HHUbBaSQMQ_eIkK_JLY";
+
+    const { createClient } = supabase;
+    const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const params = new URLSearchParams(location.search);
+    let session = params.get("session");
+    let role = params.get("role");     // "therapist" | "client"
+    let token = params.get("token");   // random per role
+    let t0 = params.get("t0");         // timestamp for timer sync
+
+    const sessionLabel = document.getElementById("sessionLabel");
+    const myRoleEl = document.getElementById("myRole");
+    const therapistOnline = document.getElementById("therapistOnline");
+    const clientOnline = document.getElementById("clientOnline");
+    const dotTherapist = document.getElementById("dotTherapist");
+    const dotClient = document.getElementById("dotClient");
+
+    const timerEl = document.getElementById("timer");
+    const banner = document.getElementById("banner");
+    const messagesEl = document.getElementById("messages");
+    const typingPreviewEl = document.getElementById("typingPreview");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
+    const endBtn = document.getElementById("endBtn");
+    const linkBox = document.getElementById("linkBox");
+
+    let ended = false;
+    let channel = null;
+
+    // Unique sender id to prevent duplicate rendering if broadcasts are echoed to the sender.
+    const senderId = (() => {
+      const a = new Uint8Array(12);
+      crypto.getRandomValues(a);
+      return Array.from(a).map(b => b.toString(16).padStart(2, "0")).join("");
+    })();
+
+    function randHex(bytes = 16) {
+      const a = new Uint8Array(bytes);
+      crypto.getRandomValues(a);
+      return Array.from(a).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // If opened without params, show "create session" UI
+    if (!session || !role || !token || !t0) {
+      const newSession = randHex(12);
+      const therapistToken = randHex(16);
+      const clientToken = randHex(16);
+      const start = String(Date.now());
+
+      const base = location.origin + location.pathname;
+      const therapistLink = `${base}?session=${newSession}&role=therapist&token=${therapistToken}&t0=${start}`;
+      const clientLink = `${base}?session=${newSession}&role=client&token=${clientToken}&t0=${start}`;
+
+      sessionLabel.textContent = "(create mode)";
+      myRoleEl.textContent = "—";
+      endBtn.disabled = true;
+      inputEl.disabled = true;
+      sendBtn.disabled = true;
+
+      linkBox.style.display = "block";
+      linkBox.innerHTML = `
+        <div><strong>Session created.</strong></div>
+        <div class="small row">1) Open the therapist link yourself (private).</div>
+        <div class="copy">
+          <input id="therLink" readonly value="${therapistLink}" />
+          <button onclick="navigator.clipboard.writeText(document.getElementById('therLink').value)">Copy</button>
+        </div>
+
+        <div class="small row">2) Email the client link to your client.</div>
+        <div class="copy">
+          <input id="cliLink" readonly value="${clientLink}" />
+          <button onclick="navigator.clipboard.writeText(document.getElementById('cliLink').value)">Copy</button>
+        </div>
+
+        <div class="small row">Tip: to create a new session later, open the base URL again with no parameters.</div>
+      `;
+      throw new Error("Create mode: open therapist link to start.");
+    }
+
+    // Validate role
+    if (role !== "therapist" && role !== "client") {
+      alert("Invalid role in link.");
+      throw new Error("Invalid role");
+    }
+
+    sessionLabel.textContent = session;
+    myRoleEl.textContent = role;
+
+    function fmt2(n) { return String(n).padStart(2, "0"); }
+    function renderTimer() {
+      const start = Number(t0);
+      if (!Number.isFinite(start)) return;
+      const total = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      timerEl.textContent = `${fmt2(h)}:${fmt2(m)}:${fmt2(s)}`;
+    }
+    setInterval(renderTimer, 250);
+    renderTimer();
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[c]));
+    }
+
+    function addMessage({ from, text, ts }) {
+      const div = document.createElement("div");
+      div.className = "msg" + (from === role ? " me" : "");
+      div.innerHTML =
+        `${esc(text)}<div class="meta">${esc(from)} · ${new Date(ts).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})}</div>`;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function setPresence(rolesOnline) {
+      const tOn = !!rolesOnline.therapist;
+      const cOn = !!rolesOnline.client;
+
+      therapistOnline.textContent = tOn ? "online" : "offline";
+      clientOnline.textContent = cOn ? "online" : "offline";
+      dotTherapist.classList.toggle("on", tOn);
+      dotClient.classList.toggle("on", cOn);
+    }
+
+    function setEnded(reason) {
+      ended = true;
+      banner.style.display = "block";
+      banner.textContent = reason || "Session ended.";
+      inputEl.disabled = true;
+      sendBtn.disabled = true;
+      endBtn.disabled = true;
+      typingPreviewEl.textContent = "";
+    }
+
+    // Realtime channel: Broadcast for messages/typing + Presence for online status
+    const channelName = `session:${session}`;
+    channel = sb.channel(channelName, {
+      config: { presence: { key: `${role}:${token}` } }
+    });
+
+    // Presence: who is online
+    channel.on("presence", { event: "sync" }, () => {
+      const state = channel.presenceState();
+      const rolesOnline = { therapist: false, client: false };
+
+      Object.values(state).forEach(arr => {
+        (arr || []).forEach(p => {
+          if (p && (p.role === "therapist" || p.role === "client")) rolesOnline[p.role] = true;
+        });
+      });
+
+      setPresence(rolesOnline);
+    });
+
+    // STRICT END POLICY:
+    // If either participant leaves (tab close / browser close / disconnect), end the session for both.
+    // NOTE: network drops can also trigger this.
+    channel.on("presence", { event: "leave" }, () => {
+      if (ended) return;
+      channel.send({ type: "broadcast", event: "end", payload: { reason: "A participant left (tab/browser closed). Session locked." } });
+    });
+
+    // Broadcast handlers
+    channel.on("broadcast", { event: "message" }, ({ payload }) => {
+      if (ended || !payload) return;
+
+      // If Supabase echoes broadcasts to the sender, avoid duplicates.
+      if (payload.senderId && payload.senderId === senderId) return;
+
+      addMessage(payload);
+    });
+
+    // Real-time typing preview: shows the other party’s draft text (up to 500 chars)
+    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
+      if (ended || !payload) return;
+
+      // Ignore our own typing preview echoes
+      if (payload.senderId && payload.senderId === senderId) return;
+
+      if (payload.from !== role) {
+        typingPreviewEl.textContent = payload.text
+          ? `${payload.from} is typing: ${payload.text}`
+          : "";
+      }
+    });
+
+    channel.on("broadcast", { event: "end" }, ({ payload }) => {
+      if (ended) return;
+      setEnded(payload?.reason || "End Session selected. Session locked.");
+    });
+
+    // Subscribe + track presence
+    channel.subscribe(async (status) => {
+      if (status !== "SUBSCRIBED") return;
+      await channel.track({ role, at: Date.now() });
+    });
+
+    function sendTypingPreview() {
+      if (ended) return;
+      channel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { senderId, from: role, text: inputEl.value.slice(0, 500) }
+      });
+    }
+
+    function sendMessage() {
+      if (ended) return;
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      const msg = { senderId, from: role, text, ts: Date.now() };
+
+      // Show immediately for the sender (fixes "I can't see what I've just sent")
+      addMessage(msg);
+
+      // Send to the other participant
+      channel.send({ type: "broadcast", event: "message", payload: msg });
+
+      inputEl.value = "";
+      channel.send({ type: "broadcast", event: "typing", payload: { senderId, from: role, text: "" } });
+      typingPreviewEl.textContent = "";
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (ended) return;
+
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+        return;
+      }
+
+      // As-you-type preview to the other participant
+      sendTypingPreview();
+    });
+
+    inputEl.addEventListener("input", () => {
+      if (ended) return;
+      sendTypingPreview();
+    });
+
+    endBtn.addEventListener("click", () => {
+      if (ended) return;
+      channel.send({ type: "broadcast", event: "end", payload: { reason: "End Session selected. Session locked." } });
+    });
+  </script>
+</body>
+</html>
